@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+  <link rel="stylesheet" href="leaflet.css">
+  <style>
+    html, body, #map { height: 100%; margin: 0; background: #e8edf0; }
+    #error { display: none; position: absolute; z-index: 9999; top: 8px; left: 8px; right: 8px;
+      padding: 8px; background: white; color: #900; font: 14px sans-serif; }
+  </style>
+</head>
+<body>
+<div id="map"></div>
+<div id="error">No se pudo cargar el mapa. Comprueba tu conexión a Internet.</div>
+<script src="leaflet.js"></script>
+<script>
+  if (typeof L === 'undefined') {
+    document.getElementById('error').style.display = 'block';
+  } else {
+    const map = L.map('map').setView([0, 0], 2);
+    const tiles = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      maxZoom: 19,
+      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+    }).addTo(map);
+    tiles.on('tileerror', function() {
+      document.getElementById('error').style.display = 'block';
+    });
+    tiles.on('tileload', function() {
+      document.getElementById('error').style.display = 'none';
+    });
+    const lines = L.layerGroup().addTo(map);
+    let marker = null;
+    let lastTrack = null;
+    window.showTrack = function(trackId, points) {
+      const hadMarker = !!marker;
+      lines.clearLayers();
+      if (marker) { map.removeLayer(marker); marker = null; }
+      let previous = null;
+      let segment = [];
+      let segmentColor = null;
+      function flush() {
+        if (segment.length > 1) L.polyline(segment, { color: segmentColor, weight: 5 }).addTo(lines);
+      }
+      points.forEach(function(point) {
+        const position = [point.lat, point.lon];
+        if (previous && !point.breakBefore) {
+          if (segmentColor !== point.color || segment.length === 0) {
+            flush();
+            segment = [previous];
+            segmentColor = point.color;
+          }
+          segment.push(position);
+        } else {
+          flush();
+          segment = [];
+          segmentColor = null;
+        }
+        previous = position;
+      });
+      flush();
+      if (previous) {
+        marker = L.circleMarker(previous, { radius: 7, color: '#ffffff',
+          fillColor: '#1565c0', fillOpacity: 1, weight: 3 }).addTo(map);
+        if (lastTrack !== trackId || !hadMarker || !map.getBounds().contains(previous)) {
+          map.setView(previous, 16);
+        }
+      }
+      lastTrack = trackId;
+    };
+  }
+</script>
+</body>
+</html>
